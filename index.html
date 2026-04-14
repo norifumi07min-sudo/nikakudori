@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>二角取り（四川省）</title>
+    <style>
+        :root {
+            --bg-color: #1b5e20;
+            --board-bg: #2e7d32;
+            --error-bg: #ffcdd2;
+            --text-color: #fff;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at center, #2e7d32 0%, #1b5e20 100%);
+            color: var(--text-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        header {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 15px 20px;
+            box-sizing: border-box;
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .btn {
+            background-color: #fff;
+            color: var(--bg-color);
+            border: none;
+            padding: 8px 16px;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 20px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            transition: transform 0.1s, box-shadow 0.1s, background-color 0.2s;
+            touch-action: manipulation;
+        }
+
+        .btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 3px rgba(0,0,0,0.3);
+            background-color: #e0e0e0;
+        }
+
+        /* タイマー表示エリア */
+        .timer-container {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            background: rgba(0,0,0,0.3);
+            padding: 10px;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-family: 'Courier New', Consolas, monospace;
+            font-size: 1.2rem;
+            font-weight: bold;
+            letter-spacing: 1px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.4);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .board-container {
+            width: 100%;
+            max-width: 600px;
+            padding: 10px;
+            box-sizing: border-box;
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 4px;
+            width: 100%;
+            background-color: var(--board-bg);
+            padding: 12px 8px 16px 8px; /* 下部に影が落ちるスペースを確保 */
+            border-radius: 12px;
+            box-shadow: 
+                inset 0 3px 6px rgba(0,0,0,0.4),
+                inset 0 -2px 4px rgba(255,255,255,0.1),
+                0 10px 20px rgba(0,0,0,0.5);
+            border: 2px solid #1b5e20;
+        }
+
+        /* ===== 立体的な麻雀牌のスタイル ===== */
+        .tile {
+            position: relative;
+            /* ベースのアイボリー色と表面のグラデーション */
+            background: linear-gradient(135deg, #ffffff 0%, #f5ecd8 100%);
+            aspect-ratio: 3 / 4;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(1.8rem, 10vw, 4rem);
+            line-height: 1;
+            border-radius: 6px;
+            
+            /* 立体感のコア: インナーシャドウで面取り、マルチシャドウで厚みと落ち影を表現 */
+            box-shadow: 
+                inset 1px 1px 2px rgba(255,255,255,0.9),  /* 左上のハイライト */
+                inset -1px -1px 2px rgba(0,0,0,0.1),      /* 右下のシャドウ */
+                1px 2px 0 #e0d8c8,                        /* 厚み1 */
+                2px 4px 0 #c2b8a3,                        /* 厚み2 */
+                2px 5px 6px rgba(0,0,0,0.4);              /* 落ち影 */
+            
+            cursor: pointer;
+            transition: transform 0.1s ease-out, box-shadow 0.1s ease-out, opacity 0.3s, background 0.2s;
+            -webkit-tap-highlight-color: transparent;
+            z-index: 1;
+        }
+
+        /* 牌の種類による色分け */
+        .text-red { color: #c62828; }   /* 萬子など */
+        .text-green { color: #2e7d32; } /* 索子など */
+        .text-blue { color: #1565c0; }  /* 筒子など */
+        .text-black { color: #212121; } /* 字牌など */
+
+        /* タップして押し込まれた時の表現 */
+        .tile:active:not(.hidden) {
+            transform: translate(2px, 4px); /* 右下に沈み込む */
+            box-shadow: 
+                inset 2px 2px 3px rgba(0,0,0,0.1),
+                inset -1px -1px 2px rgba(255,255,255,0.5),
+                0 1px 0 #c2b8a3,               /* 厚みを減らす */
+                0 2px 3px rgba(0,0,0,0.3);     /* 影を小さく濃くする */
+            z-index: 2;
+        }
+
+        /* 選択中のスタイル（押し込まれた状態を維持しつつ光らせる） */
+        .tile.selected {
+            background: linear-gradient(135deg, #fffde7 0%, #fff176 100%);
+            transform: translate(2px, 4px);
+            box-shadow: 
+                inset 1px 1px 2px rgba(255,255,255,0.9),
+                inset -1px -1px 2px rgba(0,0,0,0.1),
+                0 1px 0 #c2b8a3,
+                0 0 12px 3px rgba(255, 235, 59, 0.8); /* 選択のグロウ効果 */
+            z-index: 3;
+        }
+
+        .tile.hidden {
+            opacity: 0;
+            transform: scale(0.5);
+            pointer-events: none;
+            box-shadow: none;
+        }
+
+        .tile.error {
+            background: linear-gradient(135deg, #ffcdd2 0%, #ef9a9a 100%);
+            animation: shake 0.3s ease;
+            box-shadow: 
+                inset 1px 1px 2px rgba(255,255,255,0.9),
+                inset -1px -1px 2px rgba(0,0,0,0.1),
+                1px 2px 0 #d32f2f,
+                2px 4px 0 #b71c1c,
+                2px 5px 6px rgba(211, 47, 47, 0.4);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-4px, 0); }
+            75% { transform: translate(4px, 0); }
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            backdrop-filter: blur(3px);
+        }
+        
+        .overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal {
+            background: #fff;
+            color: #333;
+            padding: 30px;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.6);
+            transform: translateY(20px);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            min-width: 250px;
+        }
+        
+        .overlay.active .modal {
+            transform: translateY(0);
+        }
+        
+        .modal h2 { margin-top: 0; }
+
+        .result-time {
+            font-family: 'Courier New', Consolas, monospace;
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--bg-color);
+            margin: 15px 0;
+            background: #e8f5e9;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .new-record {
+            color: #d32f2f;
+            font-weight: bold;
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            animation: pulse 1s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.05); }
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: rgba(0,0,0,0.8);
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-size: 1rem;
+            font-weight: bold;
+            opacity: 0;
+            transition: transform 0.3s, opacity 0.3s;
+            z-index: 50;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-top">
+            <h1>二角取り</h1>
+            <button class="btn" id="retryBtn">リトライ</button>
+        </div>
+        <div class="timer-container">
+            <div>Time: <span id="currentTime">00:00</span></div>
+            <div>Best: <span id="bestTime">--:--</span></div>
+        </div>
+    </header>
+
+    <div class="board-container">
+        <div class="board" id="board">
+            <!-- JavaScriptで牌が生成されます -->
+        </div>
+    </div>
+
+    <div class="overlay" id="clearOverlay">
+        <div class="modal">
+            <h2>ゲームクリア！🎉</h2>
+            <div class="result-time" id="resultTime">00:00</div>
+            <div class="new-record" id="newRecordMsg" style="display: none;">✨ New Record! ✨</div>
+            <button class="btn" style="background-color: var(--bg-color); color: #fff; margin-top: 10px; padding: 12px 24px; font-size: 1.1rem;" id="playAgainBtn">もう一度遊ぶ</button>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        const ROWS = 8;
+        const COLS = 8;
+        const MAHJONG_TILES = [
+            "🀇","🀈","🀉","🀊","🀋","🀌","🀍","🀎","🀏", // 萬子
+            "🀐","🀑","🀒","🀓","🀔","🀕","🀖","🀗","🀘", // 索子
+            "🀙","🀚","🀛","🀜","🀝","🀞","🀟","🀠","🀡", // 筒子
+            "🀀","🀁","🀂","🀃","🀄","🀅","🀆" // 字牌
+        ];
+        const BEST_TIME_KEY = 'nikaku_best_time';
+
+        let board = [];
+        let selectedTilePos = null;
+        let isProcessing = false;
+
+        let timerInterval = null;
+        let startTime = 0;
+        let elapsedSeconds = 0;
+        let isTimerRunning = false;
+
+        const boardEl = document.getElementById('board');
+        const retryBtn = document.getElementById('retryBtn');
+        const playAgainBtn = document.getElementById('playAgainBtn');
+        const clearOverlay = document.getElementById('clearOverlay');
+        const toastEl = document.getElementById('toast');
+        
+        const currentTimeEl = document.getElementById('currentTime');
+        const bestTimeEl = document.getElementById('bestTime');
+        const resultTimeEl = document.getElementById('resultTime');
+        const newRecordMsgEl = document.getElementById('newRecordMsg');
+
+        // 牌の種類から文字色クラスを判定する
+        function getTileColorClass(tileChar) {
+            const cp = tileChar.codePointAt(0);
+            if (cp >= 0x1F007 && cp <= 0x1F00F) return 'text-red';   // 萬子
+            if (cp >= 0x1F010 && cp <= 0x1F018) return 'text-green'; // 索子
+            if (cp >= 0x1F019 && cp <= 0x1F021) return 'text-blue';  // 筒子
+            return 'text-black'; // 字牌
+        }
+
+        function initGame() {
+            isProcessing = false;
+            selectedTilePos = null;
+            clearOverlay.classList.remove('active');
+            boardEl.innerHTML = '';
+            
+            stopTimer();
+            elapsedSeconds = 0;
+            updateTimerDisplay(0);
+            loadBestTime();
+
+            showToast("盤面を生成中...");
+
+            setTimeout(() => {
+                generateSolvableBoard();
+                renderBoard();
+                toastEl.classList.remove('show');
+            }, 50);
+        }
+
+        function startTimer() {
+            if (isTimerRunning) return;
+            isTimerRunning = true;
+            startTime = Date.now() - (elapsedSeconds * 1000);
+            timerInterval = setInterval(() => {
+                elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+                updateTimerDisplay(elapsedSeconds);
+            }, 1000);
+        }
+
+        function stopTimer() {
+            isTimerRunning = false;
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function updateTimerDisplay(seconds) {
+            currentTimeEl.textContent = formatTime(seconds);
+        }
+
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const s = (seconds % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function loadBestTime() {
+            const best = localStorage.getItem(BEST_TIME_KEY);
+            if (best !== null) {
+                bestTimeEl.textContent = formatTime(parseInt(best, 10));
+            } else {
+                bestTimeEl.textContent = "--:--";
+            }
+        }
+
+        function saveBestTime(seconds) {
+            const best = localStorage.getItem(BEST_TIME_KEY);
+            if (best === null || seconds < parseInt(best, 10)) {
+                localStorage.setItem(BEST_TIME_KEY, seconds);
+                return true; 
+            }
+            return false;
+        }
+
+        function generateSolvableBoard() {
+            const totalPairs = (ROWS * COLS) / 2;
+            let deckTypes = [];
+            const availableTypes = [...MAHJONG_TILES];
+            
+            availableTypes.sort(() => Math.random() - 0.5);
+            for (let i = 0; i < totalPairs; i++) {
+                deckTypes.push(availableTypes[i % availableTypes.length]);
+            }
+            deckTypes.sort(() => Math.random() - 0.5);
+
+            while (true) {
+                board = Array.from({ length: ROWS + 2 }, () => Array(COLS + 2).fill(null));
+                
+                let emptyCells = [];
+                for (let y = 1; y <= ROWS; y++) {
+                    for (let x = 1; x <= COLS; x++) {
+                        emptyCells.push({x, y});
+                    }
+                }
+
+                let deadlock = false;
+
+                for (const tileType of deckTypes) {
+                    let placed = false;
+                    
+                    let pairs = [];
+                    for (let i = 0; i < emptyCells.length; i++) {
+                        for (let j = i + 1; j < emptyCells.length; j++) {
+                            pairs.push([i, j]);
+                        }
+                    }
+                    
+                    for (let i = pairs.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
+                    }
+
+                    for (const [idx1, idx2] of pairs) {
+                        const p1 = emptyCells[idx1];
+                        const p2 = emptyCells[idx2];
+                        
+                        if (checkPath(p1, p2)) {
+                            board[p1.y][p1.x] = tileType;
+                            board[p2.y][p2.x] = tileType;
+                            
+                            emptyCells.splice(Math.max(idx1, idx2), 1);
+                            emptyCells.splice(Math.min(idx1, idx2), 1);
+                            
+                            placed = true;
+                            break;
+                        }
+                    }
+
+                    if (!placed) {
+                        deadlock = true;
+                        break; 
+                    }
+                }
+
+                if (!deadlock && emptyCells.length === 0) {
+                    break;
+                }
+            }
+        }
+
+        function renderBoard() {
+            boardEl.innerHTML = '';
+            for (let y = 1; y <= ROWS; y++) {
+                for (let x = 1; x <= COLS; x++) {
+                    const tileType = board[y][x];
+                    const tileEl = document.createElement('div');
+                    tileEl.className = 'tile';
+                    
+                    // 色クラスの付与
+                    const colorClass = getTileColorClass(tileType);
+                    tileEl.classList.add(colorClass);
+                    
+                    // テキストとして強制レンダリングさせるための異体字セレクタ(VS15)を付与
+                    // これにより、OS側で絵文字化されるのを防ぎ、CSSの色設定が反映されやすくなります
+                    tileEl.textContent = tileType + '\uFE0E';
+                    
+                    tileEl.dataset.x = x;
+                    tileEl.dataset.y = y;
+                    tileEl.id = `tile-${x}-${y}`;
+                    
+                    tileEl.addEventListener('click', () => handleTileClick(x, y));
+                    boardEl.appendChild(tileEl);
+                }
+            }
+        }
+
+        function handleTileClick(x, y) {
+            if (isProcessing) return;
+            if (board[y][x] === null) return;
+
+            if (!isTimerRunning) {
+                startTimer();
+            }
+
+            const clickedEl = document.getElementById(`tile-${x}-${y}`);
+
+            if (!selectedTilePos) {
+                selectedTilePos = { x, y };
+                clickedEl.classList.add('selected');
+                return;
+            }
+
+            if (selectedTilePos.x === x && selectedTilePos.y === y) {
+                clickedEl.classList.remove('selected');
+                selectedTilePos = null;
+                return;
+            }
+
+            const p1 = selectedTilePos;
+            const p2 = { x, y };
+            const el1 = document.getElementById(`tile-${p1.x}-${p1.y}`);
+            const el2 = clickedEl;
+
+            if (board[p1.y][p1.x] !== board[p2.y][p2.x] || !checkPath(p1, p2)) {
+                isProcessing = true;
+                el1.classList.remove('selected');
+                el1.classList.add('error');
+                el2.classList.add('error');
+
+                setTimeout(() => {
+                    el1.classList.remove('error');
+                    el2.classList.remove('error');
+                    selectedTilePos = null;
+                    isProcessing = false;
+                }, 300);
+                return;
+            }
+
+            isProcessing = true;
+            el2.classList.add('selected');
+
+            setTimeout(() => {
+                el1.classList.remove('selected');
+                el2.classList.remove('selected');
+                el1.classList.add('hidden');
+                el2.classList.add('hidden');
+
+                board[p1.y][p1.x] = null;
+                board[p2.y][p2.x] = null;
+                selectedTilePos = null;
+                
+                checkGameStatus();
+                isProcessing = false;
+            }, 200);
+        }
+
+        function checkLine(p1, p2) {
+            if (p1.x !== p2.x && p1.y !== p2.y) return false;
+            
+            if (p1.x === p2.x) {
+                const min = Math.min(p1.y, p2.y);
+                const max = Math.max(p1.y, p2.y);
+                for (let y = min + 1; y < max; y++) {
+                    if (board[y][p1.x] !== null) return false;
+                }
+                return true;
+            } else {
+                const min = Math.min(p1.x, p2.x);
+                const max = Math.max(p1.x, p2.x);
+                for (let x = min + 1; x < max; x++) {
+                    if (board[p1.y][x] !== null) return false;
+                }
+                return true;
+            }
+        }
+
+        function checkOneCorner(p1, p2) {
+            const c1 = { x: p1.x, y: p2.y };
+            const c2 = { x: p2.x, y: p1.y };
+
+            if (board[c1.y][c1.x] === null && checkLine(p1, c1) && checkLine(p2, c1)) return true;
+            if (board[c2.y][c2.x] === null && checkLine(p1, c2) && checkLine(p2, c2)) return true;
+
+            return false;
+        }
+
+        function checkTwoCorner(p1, p2) {
+            const dirs = [ {dx:1, dy:0}, {dx:-1, dy:0}, {dx:0, dy:1}, {dx:0, dy:-1} ];
+            
+            for (const dir of dirs) {
+                let current = { x: p1.x + dir.dx, y: p1.y + dir.dy };
+                while (current.x >= 0 && current.x <= COLS + 1 && current.y >= 0 && current.y <= ROWS + 1) {
+                    if (board[current.y][current.x] !== null) break;
+                    if (checkOneCorner(current, p2)) return true;
+                    current.x += dir.dx;
+                    current.y += dir.dy;
+                }
+            }
+            return false;
+        }
+
+        function checkPath(p1, p2) {
+            return checkLine(p1, p2) || checkOneCorner(p1, p2) || checkTwoCorner(p1, p2);
+        }
+
+        function checkGameStatus() {
+            let remaining = 0;
+            for (let y = 1; y <= ROWS; y++) {
+                for (let x = 1; x <= COLS; x++) {
+                    if (board[y][x] !== null) remaining++;
+                }
+            }
+
+            if (remaining === 0) {
+                stopTimer();
+                const isNewRecord = saveBestTime(elapsedSeconds);
+                
+                resultTimeEl.textContent = formatTime(elapsedSeconds);
+                newRecordMsgEl.style.display = isNewRecord ? 'block' : 'none';
+                
+                loadBestTime();
+
+                setTimeout(() => {
+                    clearOverlay.classList.add('active');
+                }, 300);
+            }
+        }
+
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.add('show');
+            setTimeout(() => {
+                toastEl.classList.remove('show');
+            }, 2000);
+        }
+
+        retryBtn.addEventListener('click', () => {
+            if (confirm("盤面とタイムをリセットして最初からやり直しますか？")) {
+                initGame();
+            }
+        });
+        
+        playAgainBtn.addEventListener('click', initGame);
+
+        initGame();
+
+    </script>
+</body>
+</html>
